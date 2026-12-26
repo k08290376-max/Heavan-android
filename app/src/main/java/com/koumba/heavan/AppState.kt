@@ -1,0 +1,50 @@
+package com.koumba.heavan
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+
+class Nav {
+    val stack = mutableStateListOf<Screen>(Screen.Home)
+    val top: Screen get() = stack.last()
+    fun push(s: Screen) { stack.add(s) }
+    fun pop() { if (stack.size > 1) stack.removeAt(stack.size - 1) }
+    fun reset() { stack.clear(); stack.add(Screen.Home) }
+}
+
+class AppState(val ctx: Context) {
+    private val prefs = ctx.getSharedPreferences("heavan", Context.MODE_PRIVATE)
+
+    val library = Library(ctx)
+    val player = PlayerController(ctx, library)
+    val nav = Nav()
+    private val scope = MainScope()
+
+    fun rescan() { scope.launch { library.scan() } }
+
+    var tab by mutableStateOf(0)                 // 0 = Bibliothèque, 1 = Réglages
+    var nowPlayingOpen by mutableStateOf(false)
+
+    // Réglages d'apparence
+    var accent by mutableStateOf(prefs.getLong("accent", 0xFF5C6BF2))
+        private set
+    var theme by mutableStateOf(prefs.getString("theme", "system") ?: "system")
+        private set
+
+    fun setAccent(argb: Long) { accent = argb; prefs.edit().putLong("accent", argb).apply() }
+    fun setTheme(t: String) { theme = t; prefs.edit().putString("theme", t).apply() }
+
+    // Suppression de fichiers : Android demande une confirmation système (réglée par MainActivity)
+    var deleteHandler: ((List<Song>) -> Unit)? = null
+    var pendingDelete: List<Song> = emptyList()
+
+    fun requestDelete(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        pendingDelete = songs
+        deleteHandler?.invoke(songs)
+    }
+}
