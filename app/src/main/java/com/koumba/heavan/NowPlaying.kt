@@ -3,6 +3,10 @@ package com.koumba.heavan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +27,7 @@ import androidx.media3.common.Player
 @Composable
 fun NowPlayingScreen() {
     val app = LocalApp.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val p = app.player
     val song = p.current
     var showQueue by remember { mutableStateOf(false) }
@@ -30,92 +35,102 @@ fun NowPlayingScreen() {
     var dragValue by remember { mutableStateOf(0f) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { app.nowPlayingOpen = false }) {
-                    Icon(Icons.Default.KeyboardArrowDown, "Fermer", modifier = Modifier.size(32.dp))
-                }
-                Text(
-                    "Lecture en cours", modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp
-                )
-                if (song != null) {
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Supprimer") }
-                } else {
-                    Spacer(Modifier.size(48.dp))
-                }
-            }
+    // Dégradé à partir de la couleur moyenne de la pochette, comme sur iPhone
+    val tint by produceState<Int?>(null, song?.id) {
+        value = song?.let { s -> ArtCache.load(ctx, s)?.let { ArtCache.average(it) } }
+    }
+    val base = tint?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+    val top = Color(
+        red = base.red * 0.55f, green = base.green * 0.55f, blue = base.blue * 0.55f, alpha = 1f
+    )
+    val white = Color.White
+    val soft = Color.White.copy(alpha = 0.65f)
 
-            Spacer(Modifier.height(12.dp))
-            Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), 24.dp)
-            Spacer(Modifier.height(24.dp))
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(song?.title ?: "Aucune lecture", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(song?.artist ?: "", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (song != null) {
-                    val fav = app.library.isFavorite(song.id)
-                    IconButton(onClick = { app.library.toggleFavorite(song.id) }) {
-                        Icon(
-                            if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favori",
-                            tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, Color(0xFF0A0A0C))))
+    ) {
+        CompositionLocalProvider(LocalContentColor provides white) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { app.nowPlayingOpen = false }) {
+                        Icon(Icons.Default.KeyboardArrowDown, "Fermer", modifier = Modifier.size(34.dp))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (song != null) {
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Supprimer") }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(8.dp))
-            val dur = p.duration.coerceAtLeast(1L).toFloat()
-            Slider(
-                value = if (dragging) dragValue else (p.position.toFloat() / dur).coerceIn(0f, 1f),
-                onValueChange = { dragging = true; dragValue = it },
-                onValueChangeFinished = { p.seek((dragValue * dur).toLong()); dragging = false }
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(Fmt.time(if (dragging) (dragValue * dur).toLong() else p.position), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(Fmt.time(p.duration), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+                Spacer(Modifier.height(6.dp))
+                Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), 22.dp)
+                Spacer(Modifier.height(26.dp))
 
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { p.toggleShuffle() }) {
-                    Icon(
-                        Icons.Default.Shuffle, "Aléatoire",
-                        tint = if (p.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(song?.title ?: "Aucune lecture", fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(song?.artist ?: "", fontSize = 19.sp, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (song != null) {
+                        val fav = app.library.isFavorite(song.id)
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
+                                .clickable { app.library.toggleFavorite(song.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favori",
+                                tint = if (fav) MaterialTheme.colorScheme.primary else white
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                val dur = p.duration.coerceAtLeast(1L).toFloat()
+                Slider(
+                    value = if (dragging) dragValue else (p.position.toFloat() / dur).coerceIn(0f, 1f),
+                    onValueChange = { dragging = true; dragValue = it },
+                    onValueChangeFinished = { p.seek((dragValue * dur).toLong()); dragging = false },
+                    colors = SliderDefaults.colors(
+                        thumbColor = white, activeTrackColor = white,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.25f)
                     )
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(Fmt.time(if (dragging) (dragValue * dur).toLong() else p.position), fontSize = 12.sp, color = soft)
+                    Text(Fmt.time(p.duration), fontSize = 12.sp, color = soft)
                 }
-                IconButton(onClick = { p.previous() }, modifier = Modifier.size(64.dp)) {
-                    Icon(Icons.Default.SkipPrevious, "Précédent", modifier = Modifier.size(44.dp))
-                }
-                FilledIconButton(onClick = { p.toggle() }, modifier = Modifier.size(76.dp)) {
-                    Icon(if (p.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Lecture", modifier = Modifier.size(44.dp))
-                }
-                IconButton(onClick = { p.next() }, modifier = Modifier.size(64.dp)) {
-                    Icon(Icons.Default.SkipNext, "Suivant", modifier = Modifier.size(44.dp))
-                }
-                IconButton(onClick = { p.cycleRepeat() }) {
-                    Icon(
-                        if (p.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Répéter",
-                        tint = if (p.repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
 
-            Spacer(Modifier.weight(1f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = { showQueue = true }) {
-                    Icon(Icons.Default.QueueMusic, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("File d'attente")
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { p.previous() }, modifier = Modifier.size(72.dp)) {
+                        Icon(Icons.Default.SkipPrevious, "Précédent", modifier = Modifier.size(48.dp))
+                    }
+                    IconButton(onClick = { p.toggle() }, modifier = Modifier.size(84.dp)) {
+                        Icon(if (p.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Lecture", modifier = Modifier.size(64.dp))
+                    }
+                    IconButton(onClick = { p.next() }, modifier = Modifier.size(72.dp)) {
+                        Icon(Icons.Default.SkipNext, "Suivant", modifier = Modifier.size(48.dp))
+                    }
+                }
+
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { p.toggleShuffle() }) {
+                        Icon(Icons.Default.Shuffle, "Aléatoire", tint = if (p.shuffle) MaterialTheme.colorScheme.primary else soft)
+                    }
+                    IconButton(onClick = { p.cycleRepeat() }) {
+                        Icon(
+                            if (p.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, "Répéter",
+                            tint = if (p.repeatMode == Player.REPEAT_MODE_OFF) soft else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = { showQueue = true }) { Icon(Icons.Default.QueueMusic, "File d'attente", tint = soft) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 

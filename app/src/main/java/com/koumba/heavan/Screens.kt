@@ -16,13 +16,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val BottomSpace = 24.dp
 
 private fun songCount(n: Int) = "$n titre${if (n > 1) "s" else ""}"
 
@@ -81,7 +80,7 @@ fun HomeScreen() {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Text(
-                "Bibliothèque", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+                "Bibliothèque", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.statusBarsPadding().padding(start = 20.dp, top = 16.dp, bottom = 12.dp)
             )
         }
@@ -120,7 +119,7 @@ fun HomeScreen() {
 
             item {
                 Text(
-                    "Récents", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+                    "Récents", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(start = 20.dp, top = 26.dp, bottom = 10.dp)
                 )
             }
@@ -132,7 +131,7 @@ fun HomeScreen() {
                 Spacer(Modifier.height(16.dp))
             }
         }
-        item { Spacer(Modifier.height(BottomSpace)) }
+        item { ChromeSpacer() }
     }
 }
 
@@ -158,9 +157,12 @@ fun SongsScreen() {
     val lib = app.library
     var sort by remember { mutableStateOf(SongSort.TITLE) }
     var asc by remember { mutableStateOf(true) }
-    var searching by remember { mutableStateOf(false) }
+    val searching = app.searchActive
     var query by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    DisposableEffect(Unit) { onDispose { app.searchActive = false } }
+    LaunchedEffect(searching) { if (searching) { try { focus.requestFocus() } catch (e: Exception) {} } else query = "" }
 
     val list = remember(lib.songs, sort, asc, query) {
         val q = query.sortKey()
@@ -172,7 +174,7 @@ fun SongsScreen() {
 
     Column(Modifier.fillMaxSize()) {
         PageBar("Titres", onBack = { app.nav.pop() }) {
-            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+            IconButton(onClick = { app.searchActive = !app.searchActive }) {
                 Icon(Icons.Default.Search, "Rechercher")
             }
             Box {
@@ -195,7 +197,9 @@ fun SongsScreen() {
                 value = query, onValueChange = { query = it },
                 placeholder = { Text("Rechercher un titre, un artiste…") },
                 singleLine = true,
+                shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    .focusRequester(focus)
             )
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,7 +213,7 @@ fun SongsScreen() {
         }
         LazyColumn(Modifier.fillMaxSize()) {
             items(list, key = { it.id }) { s -> SongRow(s, list) }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
 }
@@ -224,7 +228,7 @@ fun RecentScreen() {
         PageBar("Récemment ajoutés", onBack = { app.nav.pop() })
         LazyColumn(Modifier.fillMaxSize()) {
             items(list, key = { it.id }) { s -> SongRow(s, list) }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
 }
@@ -267,7 +271,7 @@ fun GroupListScreen(artists: Boolean) {
                     }
                 }
             }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
 }
@@ -302,7 +306,7 @@ fun AlbumsScreen() {
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
 }
@@ -336,7 +340,7 @@ fun ArtistScreen(group: SongGroup) {
     val flat = remember(albums) { albums.flatMap { tracksOf(it) } }
 
     Column(Modifier.fillMaxSize()) {
-        PageBar(group.name, onBack = { app.nav.pop() }) {
+        PageBar(group.name, onBack = { app.nav.pop() }, inline = true) {
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                 Icon(Icons.Default.Search, "Rechercher")
             }
@@ -412,7 +416,7 @@ fun ArtistScreen(group: SongGroup) {
                         SongRow(s, flat, number = i + 1, showDuration = true, showArtist = false)
                     }
                 }
-                item { Spacer(Modifier.height(BottomSpace)) }
+                item { ChromeSpacer() }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -440,7 +444,7 @@ fun ArtistScreen(group: SongGroup) {
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                item { Spacer(Modifier.height(BottomSpace)) }
+                item { ChromeSpacer() }
             }
         }
     }
@@ -500,7 +504,7 @@ fun GroupDetailScreen(group: SongGroup, isAlbum: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp)
                 )
-                Spacer(Modifier.height(BottomSpace))
+                ChromeSpacer()
             }
         }
     }
@@ -531,7 +535,7 @@ fun PlaylistsScreen() {
                     onDelete = { toDelete = p }
                 )
             }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
     if (creating) {
@@ -619,7 +623,7 @@ fun PlaylistDetailScreen(id: String) {
                     onRemoveFromPlaylist = if (isFav) ({ app.library.toggleFavorite(s.id) }) else ({ app.library.removeFromPlaylist(id, s.id) })
                 )
             }
-            item { Spacer(Modifier.height(BottomSpace)) }
+            item { ChromeSpacer() }
         }
     }
 }

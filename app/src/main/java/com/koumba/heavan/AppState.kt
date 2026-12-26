@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -28,6 +30,8 @@ class AppState(val ctx: Context) {
 
     var tab by mutableStateOf(0)                 // 0 = Bibliothèque, 1 = Réglages
     var nowPlayingOpen by mutableStateOf(false)
+    var searchActive by mutableStateOf(false)    // recherche ouverte dans Titres : la barre du bas se cache
+    var chromeHeight by mutableStateOf(0.dp)     // hauteur de la barre flottante (les listes gardent cette marge)
 
     // Réglages d'apparence
     var accent by mutableStateOf(prefs.getLong("accent", 0xFF5C6BF2))

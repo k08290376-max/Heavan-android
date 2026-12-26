@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,7 +18,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +42,14 @@ object ArtCache {
     private val missing: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     fun peek(id: Long): Bitmap? = cache.get(id)
+
+    /** Couleur moyenne d'une pochette (pour le dégradé du lecteur). */
+    fun average(b: Bitmap): Int {
+        val one = Bitmap.createScaledBitmap(b, 1, 1, true)
+        val c = one.getPixel(0, 0)
+        if (one !== b) one.recycle()
+        return c
+    }
 
     suspend fun load(ctx: Context, song: Song): Bitmap? = withContext(Dispatchers.IO) {
         val hit = cache.get(song.id)
@@ -95,31 +106,66 @@ fun Artwork(song: Song?, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
     }
 }
 
-// MARK: - Barre du haut des pages
+// MARK: - Verre (comme sur iPhone)
+
+@Composable
+fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    this
+        .clip(shape)
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .border(0.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
+
+@Composable
+fun ChromeSpacer() {
+    Spacer(Modifier.height(LocalApp.current.chromeHeight + 16.dp))
+}
+
+// MARK: - Barre du haut des pages : bouton retour rond, actions en capsule, gros titre
 
 @Composable
 fun PageBar(
     title: String,
     onBack: (() -> Unit)?,
+    inline: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Retour") }
-        } else {
-            Spacer(Modifier.width(12.dp))
+    if (inline) {
+        // Variante compacte : titre sur la même ligne (page artiste)
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Retour") }
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                title, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+            )
+            actions()
         }
-        Text(
-            title, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
-        )
-        actions()
+        return
+    }
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                Box(
+                    Modifier.size(46.dp).glass(CircleShape).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Default.ArrowBack, contentDescription = "Retour") }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.glass(CircleShape), verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+        if (title.isNotBlank()) {
+            Text(
+                title, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
+            )
+        }
     }
 }
 
@@ -355,38 +401,96 @@ fun MiniPlayer() {
     val app = LocalApp.current
     val p = app.player
     val song = p.current
-    Surface(
-        tonalElevation = 3.dp,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (song == null) 0.6f else 1f)
+            .glass(CircleShape)
+            .clickable(enabled = song != null) { app.nowPlayingOpen = true }
+            .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier
-                .clickable(enabled = song != null) { app.nowPlayingOpen = true }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Artwork(song, Modifier.size(44.dp), 10.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        Artwork(song, Modifier.size(46.dp), 23.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song?.title ?: "Aucune lecture", fontWeight = FontWeight.SemiBold, fontSize = 16.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (song != null) {
                 Text(
-                    song?.title ?: "Aucune lecture", fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (song == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                    song.artist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (song != null) {
-                    Text(
-                        song.artist, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            }
+        }
+        IconButton(onClick = { p.toggle() }, enabled = song != null) {
+            Icon(if (p.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Lecture / pause", modifier = Modifier.size(30.dp))
+        }
+        IconButton(onClick = { p.next() }, enabled = song != null) {
+            Icon(Icons.Default.SkipNext, contentDescription = "Suivant", modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+// MARK: - Barre flottante du bas : mini lecteur + onglets en pastille + recherche
+
+@Composable
+fun BottomChrome() {
+    val app = LocalApp.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    @Composable
+    fun Tab(index: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier) {
+        val selected = app.tab == index
+        Column(
+            modifier
+                .clip(CircleShape)
+                .background(if (selected) MaterialTheme.colorScheme.background.copy(alpha = 0.7f) else androidx.compose.ui.graphics.Color.Transparent)
+                .clickable {
+                    if (index == 0 && app.tab == 0) app.nav.reset()
+                    app.tab = index
                 }
+                .padding(vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                icon, null, modifier = Modifier.size(24.dp),
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
+            .onSizeChanged { app.chromeHeight = with(density) { it.height.toDp() } },
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        MiniPlayer()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).glass(CircleShape).padding(5.dp)
+            ) {
+                Tab(0, Icons.Default.LibraryMusic, "Bibliothèque", Modifier.weight(1f))
+                Tab(1, Icons.Default.Settings, "Réglages", Modifier.weight(1f))
             }
-            IconButton(onClick = { p.toggle() }, enabled = song != null) {
-                Icon(if (p.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Lecture / pause", modifier = Modifier.size(30.dp))
-            }
-            IconButton(onClick = { p.next() }, enabled = song != null) {
-                Icon(Icons.Default.SkipNext, contentDescription = "Suivant", modifier = Modifier.size(28.dp))
-            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(64.dp).glass(CircleShape).clickable {
+                    app.tab = 0
+                    app.nav.reset()
+                    app.nav.push(Screen.Songs)
+                    app.searchActive = true
+                },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.Search, "Rechercher", modifier = Modifier.size(24.dp)) }
         }
     }
 }

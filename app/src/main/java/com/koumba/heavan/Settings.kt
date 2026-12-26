@@ -29,7 +29,7 @@ fun SettingsScreen() {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Text(
-                "Réglages", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+                "Réglages", fontSize = 38.sp, fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.statusBarsPadding().padding(start = 20.dp, top = 16.dp, bottom = 12.dp)
             )
         }
@@ -78,7 +78,7 @@ fun SettingsScreen() {
                 }
             }
         }
-        item { Spacer(Modifier.height(40.dp)) }
+        item { ChromeSpacer() }
     }
 }
 

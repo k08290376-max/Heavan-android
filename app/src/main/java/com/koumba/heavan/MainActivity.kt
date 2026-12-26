@@ -17,7 +17,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -98,7 +101,7 @@ fun HeavanRoot(state: AppState) {
         else -> isSystemInDarkTheme()
     }
     val accent = Color(state.accent)
-    val scheme = if (dark) darkColorScheme(primary = accent, background = Color(0xFF0E0E10), surface = Color(0xFF0E0E10))
+    val scheme = if (dark) darkColorScheme(primary = accent, background = Color(0xFF000000), surface = Color(0xFF000000))
     else lightColorScheme(primary = accent, background = Color(0xFFFFFFFF), surface = Color(0xFFFFFFFF))
 
     MaterialTheme(colorScheme = scheme) {
@@ -106,32 +109,15 @@ fun HeavanRoot(state: AppState) {
             BackHandler(enabled = state.nowPlayingOpen) { state.nowPlayingOpen = false }
             BackHandler(enabled = !state.nowPlayingOpen && state.tab == 0 && state.nav.stack.size > 1) { state.nav.pop() }
 
-            Box(Modifier.fillMaxSize()) {
-                Scaffold(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    bottomBar = {
-                        Column {
-                            MiniPlayer()
-                            NavigationBar {
-                                NavigationBarItem(
-                                    selected = state.tab == 0,
-                                    onClick = { if (state.tab == 0) state.nav.reset(); state.tab = 0 },
-                                    icon = { Icon(Icons.Default.LibraryMusic, null) },
-                                    label = { Text("Bibliothèque") }
-                                )
-                                NavigationBarItem(
-                                    selected = state.tab == 1,
-                                    onClick = { state.tab = 1 },
-                                    icon = { Icon(Icons.Default.Settings, null) },
-                                    label = { Text("Réglages") }
-                                )
-                            }
-                        }
-                    }
-                ) { inner ->
-                    Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
-                        if (state.tab == 0) ScreenHost() else SettingsScreen()
-                    }
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.fillMaxSize().imePadding()) {
+                    if (state.tab == 0) ScreenHost() else SettingsScreen()
+                }
+
+                if (!state.searchActive) {
+                    Box(Modifier.align(Alignment.BottomCenter)) { BottomChrome() }
+                } else {
+                    LaunchedEffect(Unit) { state.chromeHeight = 0.dp }
                 }
 
                 AnimatedVisibility(
