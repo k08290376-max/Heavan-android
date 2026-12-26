@@ -58,7 +58,7 @@ fun SettingsScreen() {
                                 Box(
                                     Modifier.size(42.dp).clip(CircleShape).background(Color(argb))
                                         .then(if (app.accent == argb) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                                        .clickable { app.setAccent(argb) },
+                                        .clickable { app.changeAccent(argb) },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (app.accent == argb) androidx.compose.material3.Icon(Icons.Default.Check, null, tint = Color.White)
@@ -74,7 +74,7 @@ fun SettingsScreen() {
         item {
             Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("system" to "Auto", "light" to "Clair", "dark" to "Sombre").forEach { (k, label) ->
-                    FilterChip(selected = app.theme == k, onClick = { app.setTheme(k) }, label = { Text(label) })
+                    FilterChip(selected = app.theme == k, onClick = { app.changeTheme(k) }, label = { Text(label) })
                 }
             }
         }

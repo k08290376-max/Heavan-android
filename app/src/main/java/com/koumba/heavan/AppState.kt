@@ -35,8 +35,8 @@ class AppState(val ctx: Context) {
     var theme by mutableStateOf(prefs.getString("theme", "system") ?: "system")
         private set
 
-    fun setAccent(argb: Long) { accent = argb; prefs.edit().putLong("accent", argb).apply() }
-    fun setTheme(t: String) { theme = t; prefs.edit().putString("theme", t).apply() }
+    fun changeAccent(argb: Long) { accent = argb; prefs.edit().putLong("accent", argb).apply() }
+    fun changeTheme(t: String) { theme = t; prefs.edit().putString("theme", t).apply() }
 
     // Suppression de fichiers : Android demande une confirmation système (réglée par MainActivity)
     var deleteHandler: ((List<Song>) -> Unit)? = null
